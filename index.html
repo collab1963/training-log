@@ -371,7 +371,7 @@ function persist(col,id,obj){
 function touch(){if(cur.ended)cur.edited=true;saved[cur.date]=cur;persist('sessions',cur.date,cur);}
 /* today view */
 function loadDate(date){
-  cur=saved[date]||build(date,keyFor(date));
+  cur=pickSession(date);
   openIdx=null;lastDone='';renderToday();
 }
 function switchTo(key){
@@ -395,6 +395,12 @@ function renderToday(){
   const sc=schedOf(cur.date);$('coach').hidden=!(sc&&sc.note);$('coach').textContent=sc&&sc.note?`教练提示：${sc.note}`:'';$('dateTxt').textContent=`${+cur.date.slice(5,7)}月${+cur.date.slice(8,10)}日 ${DOW[d.getDay()]}${cur.date===today()?'（今天）':''}`;
   $('meta').innerHTML=`第 ${cur.week} 周 · <b>${esc(cur.phase)}</b> · ${esc(ph.rir)}`;
   renderBody();renderSupp();renderList();renderFoot();tally();
+}
+function pickSession(date){
+  const s=saved[date],sc=schedOf(date);
+  if(s&&sc&&sc.key&&allT()[sc.key]&&s.key!==sc.key&&!(s.items||[]).some(it=>it.sets.some(x=>x.d))&&(planData.updatedAt||'')>(s.updatedAt||'')){
+    const nb=build(date,sc.key);nb.notes=s.notes||'';nb.fatigue=s.fatigue||'';saved[date]=nb;persist('sessions',date,nb);return nb;}
+  return s||build(date,keyFor(date));
 }
 function renderWeek(){
   const day=pd(cur.date).getDay(),mon=addD(cur.date,-((day+6)%7)),td=today(),W=['一','二','三','四','五','六','日'];
@@ -699,7 +705,7 @@ async function pullPlan(g){
     if(!r.ok)return;const j=await r.json();const p=JSON.parse(dec(j.content||''));
     if(!p||(planData&&p.updatedAt===planData.updatedAt))return;
     planData=p;try{localStorage.setItem('tlo.plan',JSON.stringify(p))}catch(e){}
-    if(!saved[cur.date])cur=build(cur.date,keyFor(cur.date));
+    if(!cur.items.some(it=>it.sets.some(x=>x.d)))cur=pickSession(cur.date);
     const ae=document.activeElement;if(!(ae&&/INPUT|TEXTAREA/.test(ae.tagName)))renderToday();
   }catch(e){}
 }
