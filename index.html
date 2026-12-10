@@ -37,11 +37,14 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:0;font-weight:800}
 .ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin-top:12px}
 .ctl label,.bc label{display:block;font-size:13px;color:var(--mut)}
 .ctl input,.ctl select,.bc input{display:block;width:100%;max-width:100%;min-width:0;height:44px;margin:0;border:2px solid var(--ink);background:var(--bg);padding:0 10px;font-size:16px;border-radius:0;-webkit-appearance:none;appearance:none;box-sizing:border-box}
-.ctl input[type=date]{line-height:40px;text-align:left}
-.ctl input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
-.ctl input[type=date]::-webkit-calendar-picker-indicator{margin:0}
 .ctl select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;background-size:5px 5px;background-repeat:no-repeat;text-overflow:ellipsis}
 .ctl>div{min-width:0}
+.ctl{grid-template-columns:minmax(0,1fr)}
+@media(min-width:600px){.ctl{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.dsel{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;height:44px;border:2px solid var(--ink);box-sizing:border-box}
+.dsel button{min-height:0;height:100%;border:0;padding:0;font-size:24px;line-height:1;font-weight:600;background:transparent}
+.dbox{position:relative;display:flex;align-items:center;justify-content:center;border-left:2px solid var(--ink);border-right:2px solid var(--ink);font-weight:600;font-size:16px;white-space:nowrap;overflow:hidden}
+.ctl .dbox input{position:absolute;inset:0;width:100%;height:100%;opacity:0;border:0;padding:0;margin:0;cursor:pointer}
 .meta{margin-top:10px;font-size:15px}.meta b{color:var(--red)}
 .store{font-size:12px;color:var(--mut);margin-top:2px}
 </style>
@@ -94,7 +97,7 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:0;font-weight:800}
 </style>
 <main class="wrap" id="v-today">
   <div class="ctl">
-    <div><label for="date">日期</label><input type="date" id="date"></div>
+    <div><label>日期</label><div class="dsel"><button type="button" data-a="dprev" aria-label="前一天">‹</button><div class="dbox"><span id="dateTxt"></span><input type="date" id="date" aria-label="选择日期"></div><button type="button" data-a="dnext" aria-label="后一天">›</button></div></div>
     <div><label for="sess">训练内容</label><select id="sess"></select></div>
   </div>
   <div class="meta" id="meta"></div>
@@ -368,7 +371,7 @@ function autoOpen(){const i=cur.items.findIndex(it=>!it.task&&it.sets.some(s=>!s
 function renderToday(){
   const ph=phase(cur.week),d=pd(cur.date);
   $('bigDate').textContent=`${md(cur.date)} ${DOW[d.getDay()]}`;
-  $('date').value=cur.date;$('sess').value=cur.key;
+  $('date').value=cur.date;$('sess').value=cur.key;$('dateTxt').textContent=`${+cur.date.slice(5,7)}月${+cur.date.slice(8,10)}日 ${DOW[d.getDay()]}${cur.date===today()?'（今天）':''}`;
   $('meta').innerHTML=`第 ${cur.week} 周 · <b>${esc(cur.phase)}</b> · ${esc(ph.rir)}`;
   renderBody();renderSupp();renderList();renderFoot();tally();
 }
@@ -538,6 +541,7 @@ window.addEventListener('hashchange',show);
 /* events */
 function setOf(b){return cur.items[+b.dataset.i].sets[+b.dataset.j];}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='dprev'||a==='dnext'){loadDate(addD(cur.date,a==='dprev'?-1:1));return;}
   if(a==='open'){openIdx=+b.dataset.i;renderList();const o=$('open');if(o)o.scrollIntoView({behavior:'smooth',block:'start'});return;}
   if(a==='w-'||a==='w+'){const it=cur.items[+b.dataset.i],s=setOf(b),st=it.st||2.5;let w=num(s.w)||0;w=Math.max(0,w+(a==='w+'?st:-st));s.w=String(Math.round(w*100)/100);s.t=1;touch();renderList();tally();return;}
   if(a==='r-'||a==='r+'){const s=setOf(b);s.r=Math.max(0,Math.min(50,(+s.r||0)+(a==='r+'?1:-1)));s.t=1;touch();renderList();tally();return;}

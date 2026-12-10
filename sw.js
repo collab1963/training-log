@@ -1,5 +1,5 @@
 // 离线缓存：改了页面文件后把版本号加 1，手机下次联网打开就会更新
-const CACHE = 'training-log-v2';
+const CACHE = 'training-log-v3';
 const ASSETS = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
