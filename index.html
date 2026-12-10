@@ -36,7 +36,12 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:0;font-weight:800}
 .big{font-size:clamp(30px,7.5vw,48px);line-height:1;color:var(--red)}
 .ctl{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:10px;margin-top:12px}
 .ctl label,.bc label{display:block;font-size:13px;color:var(--mut)}
-.ctl input,.ctl select,.bc input{width:100%;height:44px;border:2px solid var(--ink);background:var(--bg);padding:0 10px;font-size:16px;border-radius:0}
+.ctl input,.ctl select,.bc input{display:block;width:100%;max-width:100%;min-width:0;height:44px;margin:0;border:2px solid var(--ink);background:var(--bg);padding:0 10px;font-size:16px;border-radius:0;-webkit-appearance:none;appearance:none;box-sizing:border-box}
+.ctl input[type=date]{line-height:40px;text-align:left}
+.ctl input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+.ctl input[type=date]::-webkit-calendar-picker-indicator{margin:0}
+.ctl select{padding-right:30px;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 16px) 19px,calc(100% - 11px) 19px;background-size:5px 5px;background-repeat:no-repeat;text-overflow:ellipsis}
+.ctl>div{min-width:0}
 .meta{margin-top:10px;font-size:15px}.meta b{color:var(--red)}
 .store{font-size:12px;color:var(--mut);margin-top:2px}
 </style>
@@ -133,6 +138,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td,th{pa
 .hl{width:100%;text-align:left;display:flex;justify-content:space-between;gap:8px;border:0;border-bottom:1px solid var(--line);font-weight:400;padding:0 4px}
 .hl b{font-weight:600}.hl span:last-child{white-space:nowrap;color:var(--mut);font-size:14px}
 .empty{color:var(--mut);font-size:14px;padding:10px 0}
+.gedit summary{font-size:14px;color:var(--mut);min-height:44px;display:flex;align-items:center;cursor:pointer;margin-top:6px}
 .frm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.frm .w{grid-column:1/-1}
 .frm label{font-size:13px;color:var(--mut);display:block}.frm input{display:block;width:100%;height:44px;border:2px solid var(--ink);background:var(--bg);padding:0 10px;font-size:16px;border-radius:0;margin-top:2px}
 .scroll{overflow-x:auto}
@@ -156,6 +162,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td,th{pa
     <div class="toast" id="htoast" role="status"></div></div>
   <div class="card"><h2>GitHub 同步</h2>
     <div class="advice" id="syncLine" style="margin-top:8px">还没设置同步。数据目前只保存在这台手机上。</div>
+    <details id="gEdit" class="gedit"><summary>修改同步设置</summary>
     <div class="frm">
       <label>GitHub 用户名<input id="gOwner" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="例如 williamchang"></label>
       <label>数据仓库名（私有）<input id="gRepo" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="training-data"></label>
@@ -163,7 +170,9 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td,th{pa
       <label>文件名<input id="gPath" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="training-log.json"></label>
       <label class="w">访问令牌（只授权这个仓库的 Contents 读写）<input id="gToken" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="github_pat_…"></label>
     </div>
-    <div class="row2" style="margin-top:10px"><button class="pri" id="bSaveCfg">保存并同步</button><button id="bSyncNow">立即同步</button><button id="bClearCfg">清除令牌</button></div>
+    <div class="row2" style="margin-top:10px"><button class="pri" id="bSaveCfg">保存并同步</button><button id="bClearCfg">清除令牌</button></div>
+    </details>
+    <div class="row2" style="margin-top:10px"><button id="bSyncNow">立即同步</button></div>
     <div class="toast" id="stoast" role="status"></div>
     <div class="sub">联网时全自动同步：打开 App、回到 App、离开 App、完成训练、修改后约 5 秒；有没传上去的改动时每分钟重试，失败后 2 分钟再试。两边记录按每天、每项的最后修改时间合并，不会互相覆盖。令牌只存在这台手机上。</div></div>
   <div class="card"><h2>备份与迁移</h2>
@@ -575,7 +584,7 @@ document.addEventListener('input',e=>{if(e.target.id==='note'){cur.notes=e.targe
 $('bCsv').addEventListener('click',()=>copy(csv(),'训练记录已按 CSV 复制。','htoast'));
 $('bBody').addEventListener('click',()=>copy(csvBody(),'体重腰围已按 CSV 复制。','htoast'));
 $('sess').innerHTML=ORDER.map(k=>`<option value="${k}">${T[k].name}</option>`).join('');
-function storeLine(){const g=gcfg();$('store').textContent=g.token?'自动保存在手机上，联网时同步到 GitHub。':'自动保存在这台手机上；到「记录·同步」页设置 GitHub 同步，换手机也不怕丢。';}
+function storeLine(){const g=gcfg(),el=$('store');el.textContent=g.token?'':'数据只保存在这台手机上；到「记录·同步」页设置 GitHub 同步。';el.hidden=!!g.token;}
 
 /* seed: records logged before this app existed */
 const S=(n,o,sets)=>({n,main:o.m?1:0,uni:o.u?1:0,bw:o.b?1:0,vf:o.v||1,g:NAMEG[n]||'',rest:0,note:'',tr:[sets[0][1],sets[0][1]],ts:sets.length,sets:sets.map(([w,r,d=1])=>({w:String(w),r,rir:'',d:!!d}))});
@@ -649,14 +658,14 @@ async function sync(manual){
     throw new Error('仓库里的数据刚被别处改过，稍后再试');
   }catch(e){syncErr=e.message||'网络错误';if(/fetch|network|load failed/i.test(syncErr))syncErr='连不上 GitHub（网络不通或被拦截），会自动重试';syncing=false;syncState();clearTimeout(retryT);retryT=setTimeout(()=>sync(),120000);return false;}
 }
-function fillCfg(){const g=gcfg();$('gOwner').value=g.owner||'';$('gRepo').value=g.repo||'';$('gBranch').value=g.branch;$('gPath').value=g.path;$('gToken').value='';$('gToken').placeholder=g.token?'已保存（不显示）；要更换就重新粘贴':'github_pat_…';}
+function fillCfg(){const g=gcfg();$('gOwner').value=g.owner||'';$('gRepo').value=g.repo||'';$('gBranch').value=g.branch;$('gPath').value=g.path;$('gToken').value='';$('gToken').placeholder=g.token?'已保存（不显示）；要更换就重新粘贴':'github_pat_…';$('gEdit').open=!g.token;}
 const st=(id,t,err)=>{const el=$(id);el.textContent=t;el.className='toast'+(err?' err':'');};
 $('bSaveCfg').addEventListener('click',async()=>{const o=gcfg(),tk=$('gToken').value.trim();
   const g={owner:$('gOwner').value.trim(),repo:$('gRepo').value.trim(),branch:$('gBranch').value.trim()||'main',path:$('gPath').value.trim()||'training-log.json',token:tk||o.token||'',last:o.last};
   if(!g.owner||!g.repo||!g.token){st('stoast','用户名、仓库名和令牌都要填。',1);return;}
-  setG(g);fillCfg();storeLine();st('stoast','已保存，正在同步…');const ok=await sync(true);st('stoast',ok?'同步成功。':'设置已保存，但这次同步没成功，见上方原因。',!ok);});
+  setG(g);fillCfg();$('gEdit').open=true;storeLine();st('stoast','已保存，正在同步…');const ok=await sync(true);if(ok)$('gEdit').open=false;st('stoast',ok?'同步成功。':'设置已保存，但这次同步没成功，见上方原因。',!ok);});
 $('bSyncNow').addEventListener('click',async()=>{const ok=await sync(true);st('stoast',ok?'同步成功。':(gcfg().token?'同步没成功，见上方原因。':'请先填写并保存同步设置。'),!ok);});
-$('bClearCfg').addEventListener('click',()=>{const g=gcfg();delete g.token;setG(g);fillCfg();storeLine();syncErr='';syncState();st('stoast','令牌已从这台手机上删除。');});
+$('bClearCfg').addEventListener('click',()=>{const g=gcfg();delete g.token;setG(g);fillCfg();$('gEdit').open=true;storeLine();syncErr='';syncState();st('stoast','令牌已从这台手机上删除。');});
 $('bJson').addEventListener('click',()=>copy(JSON.stringify(snapshot()),'全部数据已复制，可以粘贴到备忘录或发给自己保存。','itoast'));
 $('bImp').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value)}catch(e){st('itoast','内容不是有效的数据，请粘贴完整的 JSON。',1);return;}
   if(!d||typeof d!=='object'||!(d.sessions||d.body||d.daily)){st('itoast','没有找到训练数据。',1);return;}
@@ -667,7 +676,9 @@ try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){saved=d.sessions
 for(const k in SEED)if(!saved[k])saved[k]=SEED[k];
 loadDate(today());show();storeLine();syncState();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol==='https:'){const hadSW=!!navigator.serviceWorker.controller;let rl=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hadSW&&!rl){rl=true;saveLocal();location.reload();}});
+  navigator.serviceWorker.register('sw.js').then(r=>r.update()).catch(()=>{});}
 setTimeout(()=>sync(),1200);
 window.addEventListener('online',()=>sync());window.addEventListener('offline',syncState);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'||isPending())sync();});
