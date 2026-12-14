@@ -88,6 +88,10 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:0;font-weight:800}
 .exf{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}.exf button{min-height:38px;font-size:14px;border-width:1.5px}
 .task{display:grid;grid-template-columns:minmax(0,1fr) auto 58px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .seg{display:flex}.seg button{min-height:40px;padding:0 10px;border-width:1.5px;font-size:14px}.seg button+button{border-left:0}.seg button.on{background:var(--ink);color:var(--bg)}
+.swap{margin-top:8px}.swap label{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--mut)}
+.swap select{flex:1;min-width:0;height:40px;border:1.5px solid var(--mut);background:var(--bg);font-size:15px;padding:0 8px;border-radius:0;color:var(--ink)}
+.swapo{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;margin-top:6px}.swapo input{height:40px;border:1.5px solid var(--ink);background:var(--bg);font-size:16px;padding:0 8px;border-radius:0}
+.swapo button{min-height:40px;padding:0 12px;font-size:14px}
 .restday{padding:24px 0 8px;font-size:17px;border-top:4px solid var(--ink);margin-top:18px}
 .sp{margin-top:14px;border-top:2px solid var(--ink);padding-top:10px}
 .sp h2{font-size:17px;margin:0;font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
@@ -358,19 +362,19 @@ function warm(it){
 }
 /* saving: everything lives in this phone; GitHub sync merges by updatedAt */
 const KEY='tlo.data',GKEY='tlo.github';
-function snapshot(){return{sessions:saved,body,daily,meta:{supplements:{items:suppCfg,updatedAt:suppAt}}};}
-let suppAt='',syncTimer=null,editSeq=0;
+function snapshot(){return{sessions:saved,body,daily,meta:{supplements:{items:suppCfg,updatedAt:suppAt},alts:{items:alts,updatedAt:altsAt}}};}
+let suppAt='',syncTimer=null,editSeq=0,altsAt='',alts={'坐姿腿弯举':['髋内收'],'腿弯举':['髋内收'],'绳索卷腹':['悬垂举腿']},otherI=null;
 function sv(t,err){$('svState').textContent=t;$('svState').style.color=err?'var(--red)':'';}
 function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(snapshot()));return true}catch(e){sv('存储失败',1);return false}}
 function persist(col,id,obj){
   const now=new Date().toISOString();
-  if(col==='meta')suppAt=now;else obj.updatedAt=now;
+  if(col==='meta'){if(id==='alts')altsAt=now;else suppAt=now;}else obj.updatedAt=now;
   editSeq++;if(saveLocal()){try{localStorage.setItem('tlo.pending','1')}catch(e){}syncState();}
   clearTimeout(syncTimer);syncTimer=setTimeout(()=>sync(),5000);
 }
 function touch(){if(cur.ended)cur.edited=true;saved[cur.date]=cur;persist('sessions',cur.date,cur);}
 /* today view */
-function loadDate(date){
+function loadDate(date){otherI=null;
   cur=pickSession(date);
   openIdx=null;lastDone='';renderToday();
 }
@@ -441,6 +445,19 @@ function setRow(it,s,i,j,act){
   <button class="go" data-a="done" data-i="${i}" data-j="${j}" aria-pressed="${s.d}">${s.d?'✓':'完成'}</button>
   ${showRir?`<div class="rir">还能做几次？${[0,1,2,3,4].map(v=>`<button data-a="rir" data-i="${i}" data-j="${j}" data-v="${v}" class="${String(s.rir)===String(v)?'on':''}">${v===4?'4+':v}</button>`).join('')}</div>`:(s.d&&s.rir!==''?`<div class="rir">RIR ${esc(s.rir)}</div>`:'')}</div>`;
 }
+function swapUI(it,i){
+  const plan=it.orig||it.n,opts=[plan,...(alts[plan]||[]).filter(x=>x!==plan)];if(!opts.includes(it.n))opts.push(it.n);
+  return `<div class="swap"><label>动作<select data-a2="swap" data-i="${i}" aria-label="换动作">${opts.map(o=>`<option value="${esc(o)}"${o===it.n?' selected':''}>${o===plan?'按计划：':'换成：'}${esc(o)}</option>`).join('')}<option value="__other">其他动作…</option></select></label>
+  ${otherI===i?`<div class="swapo"><input id="swapIn" placeholder="输入动作名称，例如 俯卧腿弯举" autocomplete="off"><button class="pri" data-a="swapok" data-i="${i}">确定</button><button data-a="swapx">取消</button></div>`:''}</div>`;
+}
+function doSwap(i,name){
+  const it=cur.items[i];name=String(name||'').trim();if(!name||name===it.n)return;
+  const plan=it.orig||it.n,t=tmpl(name);
+  if(name===plan)delete it.orig;else{it.orig=plan;const l=(alts[plan]||[]).filter(x=>x!==name);alts[plan]=[name,...l].slice(0,6);persist('meta','alts',null);}
+  it.n=name;if(t){it.uni=t.uni?1:0;it.bw=t.bw?1:0;it.vf=t.vf||1;it.bar=t.bar?1:0;it.g=t.g||it.g;it.st=t.st||it.st;}
+  const last=lastFor(name,cur.date);for(const s of it.sets)if(!s.d){s.w=last?String(last.w):(t&&t.w!=null?String(t.w):'');s.t=0;}
+  otherI=null;touch();renderList();tally();
+}
 function renderList(){
   let h='';const oi=openIdx??autoOpen();
   if(!cur.items.length)h=`<div class="restday">今天休息。睡够 7–9 小时，饮食照常，蛋白质不减。记得称晨重。</div>`;
@@ -448,11 +465,11 @@ function renderList(){
     if(it.task){const s=it.sets[0];h+=`${i===0?'<div class="ex" style="padding-top:4px">':''}<div class="task${s.d?' done':''}"><span>${esc(it.n)}</span>${it.opt?`<div class="seg">${['技术','中等','高强度'].map(o=>`<button data-a="opt" data-i="${i}" data-v="${o}" class="${s.o===o?'on':''}">${o}</button>`).join('')}</div>`:'<span></span>'}<button class="go" data-a="tdone" data-i="${i}" aria-pressed="${s.d}" style="${s.d?'background:var(--ink);color:var(--bg)':''}">${s.d?'✓':'完成'}</button></div>${i===cur.items.length-1?'</div>':''}`;return;}
     const dn_=it.sets.filter(s=>s.d).length,last=lastFor(it.n,cur.date,it.tr);
     const dots=`<div class="dots">${it.sets.map(s=>`<i class="${s.d?'on':''}"></i>`).join('')}</div>`;
-    if(i!==oi){h+=`<article class="ex c${dn_===it.sets.length?' fin':''}${it.main?' main':''}" data-a="open" data-i="${i}" role="button" tabindex="0"><div class="exh"><h2>${esc(it.n)}</h2><span class="tgt num">${dn_}/${it.sets.length}</span></div><div class="sub">${it.sets.length} × ${rng(it)}${it.uni?'/侧':''}${last?` · 上次 ${md(last.date)}：${esc(last.txt)}`:''}</div>${dots}</article>`;return;}
+    if(i!==oi){h+=`<article class="ex c${dn_===it.sets.length?' fin':''}${it.main?' main':''}" data-a="open" data-i="${i}" role="button" tabindex="0"><div class="exh"><h2>${esc(it.n)}</h2><span class="tgt num">${dn_}/${it.sets.length}</span></div><div class="sub">${it.orig?`替换了 ${esc(it.orig)} · `:''}${it.sets.length} × ${rng(it)}${it.uni?'/侧':''}${last?` · 上次 ${md(last.date)}：${esc(last.txt)}`:''}</div>${dots}</article>`;return;}
     const act=it.sets.findIndex(s=>!s.d),wu=warm(it);
     h+=`<article class="ex${it.main?' main':''}" id="open"><div class="exh"><h2>${esc(it.n)}</h2><span class="tgt num">${it.sets.length} × ${rng(it)}${it.uni?' /侧':''}</span></div>
-    <div class="sub">休息 ${restOf(it)>=120?restOf(it)/60+' 分钟':restOf(it)+' 秒'}${it.note?' · '+esc(it.note):''}${it.uni?' · 每侧次数，打勾表示两侧都做完':''}</div>
-    ${last?`<div class="sub">上次 ${md(last.date)}：${esc(last.txt)}</div>`:''}${last&&last.top?`<div class="hint up">上次每组都做满 ${it.tr[1]} 次，今天加 ${it.st} kg</div>`:''}${wu?`<div class="hint">${esc(wu)}</div>`:''}
+    <div class="sub">休息 ${restOf(it)>=120?restOf(it)/60+' 分钟':restOf(it)+' 秒'}${it.orig?' · 原计划：'+esc(it.orig):(it.note?' · '+esc(it.note):'')}${it.uni?' · 每侧次数，打勾表示两侧都做完':''}</div>
+    ${swapUI(it,i)}${last?`<div class="sub">上次 ${md(last.date)}：${esc(last.txt)}</div>`:''}${last&&last.top?`<div class="hint up">上次每组都做满 ${it.tr[1]} 次，今天加 ${it.st} kg</div>`:''}${wu?`<div class="hint">${esc(wu)}</div>`:''}
     <div class="hd"><span></span><span>${it.bw?'负重 kg':'重量 kg'}</span><span>次数${it.uni?'/侧':''}</span><span></span></div>
     ${it.sets.map((s,j)=>setRow(it,s,i,j,j===act)).join('')}
     <div class="exf"><button data-a="add" data-i="${i}">＋ 加一组</button>${it.sets.length>1?`<button data-a="del" data-i="${i}">－ 删最后一组</button>`:''}</div></article>`;
@@ -474,7 +491,7 @@ function text(){
   const b=body[cur.date];if(b&&(num(b.weight)||num(b.waist)))L.push(`晨重 ${b.weight||'—'} kg · 腰围 ${b.waist||'—'} cm`);L.push('');
   for(const it of cur.items){
     if(it.task){L.push(`${it.n}：${it.sets[0].d?'已完成':'未完成'}${it.opt?' · '+it.sets[0].o:''}`);continue;}
-    L.push(`${it.n}`);it.sets.forEach((s,j)=>L.push(`  ${j+1}. ${wtxt(it,s)} × ${s.r}${it.uni?'/侧':''}${s.rir!==''?` · RIR ${s.rir}`:''}${s.d?'':' · 未完成'}`));
+    L.push(`${it.n}${it.orig?`（替换原计划：${it.orig}）`:''}`);it.sets.forEach((s,j)=>L.push(`  ${j+1}. ${wtxt(it,s)} × ${s.r}${it.uni?'/侧':''}${s.rir!==''?` · RIR ${s.rir}`:''}${s.d?'':' · 未完成'}`));
   }
   if(cur.items.some(i=>!i.task))L.push('',`完成 ${c.ds}/${c.ts} 组 · ${c.reps} 次 · 训练量约 ${c.vol} kg`);
   if(cur.fatigue)L.push(`疲劳 ${cur.fatigue}/10`);if(cur.notes)L.push(`备注：${cur.notes}`);
@@ -575,6 +592,8 @@ window.addEventListener('hashchange',show);
 /* events */
 function setOf(b){return cur.items[+b.dataset.i].sets[+b.dataset.j];}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
+  if(a==='swapok'){doSwap(+b.dataset.i,($('swapIn')||{}).value);return;}
+  if(a==='swapx'){otherI=null;renderList();return;}
   if(a==='wday'){loadDate(b.dataset.d);return;}
   if(a==='dprev'||a==='dnext'){loadDate(addD(cur.date,a==='dprev'?-1:1));return;}
   if(a==='open'){openIdx=+b.dataset.i;renderList();const o=$('open');if(o)o.scrollIntoView({behavior:'smooth',block:'start'});return;}
@@ -617,6 +636,7 @@ document.addEventListener('change',e=>{const t=e.target;
   if(t.id==='sess'){switchTo(t.value);return;}
   if(t.dataset.se){const it=suppCfg.find(x=>x.id===t.dataset.k);if(!it)return;if(t.dataset.se==='n')it.n=t.value.trim()||it.n;else{const v=parseInt(t.value)||1;if(v>1)it.c=Math.min(20,v);else delete it.c;}saveCfg();renderSupp();$('supp').querySelector('details').open=true;return;}
   if(t.dataset.b){const f=t.dataset.b,v=t.value.trim(),x=num(v);const b=body[cur.date]||{date:cur.date};b[f]=x==null?'':x;body[cur.date]=b;persist('body',cur.date,b);renderBody();return;}
+  if(t.dataset.a2==='swap'){const i=+t.dataset.i;if(t.value==='__other'){otherI=i;renderList();const x=$('swapIn');if(x)x.focus();return;}doSwap(i,t.value);return;}
   if(t.dataset.f){const s=cur.items[+t.dataset.i].sets[+t.dataset.j];if(t.dataset.f==='w'){const x=num(t.value);s.w=x==null?'':String(x);}else s.r=Math.max(0,Math.min(50,parseInt(t.value)||0));s.t=1;touch();renderList();tally();}
 });
 document.addEventListener('input',e=>{if(e.target.id==='note'){cur.notes=e.target.value;touch();}});
@@ -651,6 +671,7 @@ function mergeData(a,b){
 function applyData(m){
   saved=clone(m.sessions)||{};body=clone(m.body)||{};daily=clone(m.daily)||{};
   if(m.meta&&m.meta.supplements&&Array.isArray(m.meta.supplements.items)){suppCfg=clone(m.meta.supplements.items);suppAt=m.meta.supplements.updatedAt||'';}
+  if(m.meta&&m.meta.alts&&m.meta.alts.items){alts=clone(m.meta.alts.items);altsAt=m.meta.alts.updatedAt||'';}
   const r=saved[cur.date];
   if(r){if((r.updatedAt||'')>(cur.updatedAt||''))cur=r;else saved[cur.date]=cur;}
   else cur=build(cur.date,keyFor(cur.date));
@@ -723,7 +744,8 @@ $('bImp').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value
   applyData(mergeData(snapshot(),d));editSeq++;try{localStorage.setItem('tlo.pending','1')}catch(e){}$('impTxt').value='';renderHistory();syncState();st('itoast','已合并导入。');sync();});
 /* boot */
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){saved=d.sessions||{};body=d.body||{};daily=d.daily||{};
-  if(d.meta&&d.meta.supplements&&Array.isArray(d.meta.supplements.items)){suppCfg=d.meta.supplements.items;suppAt=d.meta.supplements.updatedAt||'';}}}catch(e){}
+  if(d.meta&&d.meta.supplements&&Array.isArray(d.meta.supplements.items)){suppCfg=d.meta.supplements.items;suppAt=d.meta.supplements.updatedAt||'';}
+  if(d.meta&&d.meta.alts&&d.meta.alts.items){alts=d.meta.alts.items;altsAt=d.meta.alts.updatedAt||'';}}}catch(e){}
 try{planData=JSON.parse(localStorage.getItem('tlo.plan')||'null')}catch(e){}
 for(const k in SEED)if(!saved[k])saved[k]=SEED[k];
 loadDate(today());show();storeLine();syncState();
