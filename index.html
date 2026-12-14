@@ -88,12 +88,6 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:0;font-weight:800}
 .exf{display:flex;gap:8px;margin:10px 0 2px;flex-wrap:wrap}.exf button{min-height:38px;font-size:14px;border-width:1.5px}
 .task{display:grid;grid-template-columns:minmax(0,1fr) auto 58px;gap:8px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
 .seg{display:flex}.seg button{min-height:40px;padding:0 10px;border-width:1.5px;font-size:14px}.seg button+button{border-left:0}.seg button.on{background:var(--ink);color:var(--bg)}
-.cb{border-top:4px solid var(--ink);margin-top:22px;padding-top:12px}
-.cb h2{font-size:18px;margin:0 0 8px;font-weight:800}
-.cb textarea{width:100%;border:1.5px solid var(--mut);background:var(--bg);padding:8px;font-size:16px;border-radius:0}
-.cm{border-bottom:1px solid var(--line);padding:10px 0;font-size:15px}
-.cm .me{white-space:pre-wrap}.cm .me b,.cm .re b{font-size:12px;color:var(--mut);font-weight:600;display:block}
-.cm .re{white-space:pre-wrap;margin-top:6px;padding:8px 10px;background:var(--soft);border-left:4px solid var(--red)}
 .restday{padding:24px 0 8px;font-size:17px;border-top:4px solid var(--ink);margin-top:18px}
 .sp{margin-top:14px;border-top:2px solid var(--ink);padding-top:10px}
 .sp h2{font-size:17px;margin:0;font-weight:800;display:flex;justify-content:space-between;align-items:baseline}
@@ -121,7 +115,6 @@ h1{font-size:clamp(28px,6vw,42px);line-height:1.05;margin:0;font-weight:800}
   <div id="list"></div>
   <div class="bc" id="bodyCard" style="margin-top:22px"></div>
   <div class="sp" id="supp"></div>
-  <div id="coachBox"></div>
   <div id="foot"></div>
 </main>
 
@@ -401,7 +394,7 @@ function renderToday(){
   $('date').value=cur.date;$('sess').value=cur.key;renderWeek();
   const sc=schedOf(cur.date);$('coach').hidden=!(sc&&sc.note);$('coach').textContent=sc&&sc.note?`教练提示：${sc.note}`:'';$('dateTxt').textContent=`${+cur.date.slice(5,7)}月${+cur.date.slice(8,10)}日 ${DOW[d.getDay()]}${cur.date===today()?'（今天）':''}`;
   $('meta').innerHTML=`第 ${cur.week} 周 · <b>${esc(cur.phase)}</b> · ${esc(ph.rir)}`;
-  renderBody();renderSupp();renderList();renderCoach();renderFoot();tally();
+  renderBody();renderSupp();renderList();renderFoot();tally();
 }
 function pickSession(date){
   const s=saved[date],sc=schedOf(date);
@@ -582,10 +575,6 @@ window.addEventListener('hashchange',show);
 /* events */
 function setOf(b){return cur.items[+b.dataset.i].sets[+b.dataset.j];}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(!b)return;const a=b.dataset.a;
-  if(a==='csend'){const t=($('cmsg').value||'').trim();if(!t)return;
-    coach.outbox.unshift({id:'m'+Date.now(),at:new Date().toISOString(),text:t,date:cur.date,sess:title(cur)});saveCoach();coachErr='';renderCoach();
-    if(!gcfg().token){coachErr='还没设置 GitHub 同步，留言先存在手机上。';renderCoach();return;}
-    sync(true).then(()=>coachSync(gcfg()));return;}
   if(a==='wday'){loadDate(b.dataset.d);return;}
   if(a==='dprev'||a==='dnext'){loadDate(addD(cur.date,a==='dprev'?-1:1));return;}
   if(a==='open'){openIdx=+b.dataset.i;renderList();const o=$('open');if(o)o.scrollIntoView({behavior:'smooth',block:'start'});return;}
@@ -703,7 +692,6 @@ async function sync(manual){
         if(!pr.ok)throw new Error(errText(pr.status));
       }
       await pullPlan(g);
-      await coachSync(g);
       const g2=gcfg();g2.last=new Date().toISOString();setG(g2);
       if(editSeq===seq){try{localStorage.setItem('tlo.pending','0')}catch(e){}}
       syncing=false;syncState();return true;
@@ -733,41 +721,6 @@ $('bJson').addEventListener('click',()=>copy(JSON.stringify(snapshot()),'全部�
 $('bImp').addEventListener('click',()=>{let d;try{d=JSON.parse($('impTxt').value)}catch(e){st('itoast','内容不是有效的数据，请粘贴完整的 JSON。',1);return;}
   if(!d||typeof d!=='object'||!(d.sessions||d.body||d.daily)){st('itoast','没有找到训练数据。',1);return;}
   applyData(mergeData(snapshot(),d));editSeq++;try{localStorage.setItem('tlo.pending','1')}catch(e){}$('impTxt').value='';renderHistory();syncState();st('itoast','已合并导入。');sync();});
-/* coach messages: GitHub issues in the data repo, answered by a cloud task */
-let coach={items:[],outbox:[]};try{coach=Object.assign(coach,JSON.parse(localStorage.getItem('tlo.coach')||'{}'))}catch(e){}
-const saveCoach=()=>{try{localStorage.setItem('tlo.coach',JSON.stringify(coach))}catch(e){}};
-const MARK='【教练回复】';let coachErr='';
-function renderCoach(){
-  const box=$('coachBox');if(!box)return;const tm=iso=>{const d=new Date(iso);return `${d.getMonth()+1}/${d.getDate()} ${hm(iso)}`;};
-  const list=[...coach.outbox.map(o=>({...o,wait:1})),...coach.items].slice(0,6);
-  box.innerHTML=`<div class="cb"><h2>给教练留言</h2><textarea id="cmsg" rows="2" placeholder="例如：今天肩有点疼，卧推怎么调？／周四要出差，练不了"></textarea>
-  <div class="row2" style="margin-top:8px"><button class="pri" data-a="csend">发送</button></div><div class="toast${coachErr?' err':''}" id="cstat">${esc(coachErr)}</div>
-  ${list.map(m=>`<div class="cm"><div class="me"><b>我 · ${tm(m.at)}</b>${esc(m.text)}</div>${(m.replies||[]).map(r=>`<div class="re"><b>教练 · ${tm(r.at)}</b>${esc(r.body)}</div>`).join('')}${m.wait?'<div class="sub">等联网后发送</div>':(!(m.replies||[]).length?'<div class="sub">教练处理中，通常几分钟内回复；回复后计划会自动更新</div>':'')}</div>`).join('')}</div>`;
-}
-let coachBusy=false;
-async function coachSync(g){
-  if(!g||!g.token||!navigator.onLine||coachBusy)return;coachBusy=true;try{
-  for(const o of [...coach.outbox]){
-    try{const r=await gh(g,'/issues',{method:'POST',body:JSON.stringify({title:`[教练] ${md(o.date)} ${o.text.replace(/\s+/g,' ').slice(0,24)}`,body:`${o.text}\n\n---\n日期：${o.date}\n当天训练：${o.sess||''}\n来自训练打卡 App`})});
-      if(!r.ok){coachErr=r.status===403||r.status===404?'留言没发出去：令牌还没有 Issues 读写权限，请到 GitHub 给令牌加上。':`留言没发出去（GitHub 返回 ${r.status}），稍后自动重试。`;break;}
-      const j=await r.json();coach.items.unshift({n:j.number,at:o.at,text:o.text,date:o.date,replies:[]});coach.outbox=coach.outbox.filter(x=>x.id!==o.id);coachErr='';saveCoach();
-    }catch(e){break;}
-  }
-  let got=false;
-  for(const m of coach.items.slice(0,6)){
-    if(m.replies&&m.replies.length&&Date.now()-new Date(m.at)>864e5)continue;
-    try{const r=await gh(g,`/issues/${m.n}/comments?per_page=50`);if(!r.ok)continue;const cs=await r.json();
-      const rep=cs.filter(c=>String(c.body||'').startsWith(MARK)).map(c=>({at:c.created_at,body:String(c.body).slice(MARK.length).trim()}));
-      if(rep.length!==(m.replies||[]).length){m.replies=rep;got=true;}
-    }catch(e){}
-  }
-  coach.items=coach.items.slice(0,30);saveCoach();
-  if(got){await pullPlan(g);if(!coach.items.some(m=>!(m.replies||[]).length))coachErr='';}
-  renderCoach();
-  }finally{coachBusy=false;}
-}
-function coachWaiting(){return coach.outbox.length||coach.items.some(m=>!(m.replies||[]).length&&Date.now()-new Date(m.at)<3600e3);}
-setInterval(()=>{if(coachWaiting()&&navigator.onLine&&document.visibilityState==='visible'&&!syncing)coachSync(gcfg());},30000);
 /* boot */
 try{const d=JSON.parse(localStorage.getItem(KEY)||'null');if(d){saved=d.sessions||{};body=d.body||{};daily=d.daily||{};
   if(d.meta&&d.meta.supplements&&Array.isArray(d.meta.supplements.items)){suppCfg=d.meta.supplements.items;suppAt=d.meta.supplements.updatedAt||'';}}}catch(e){}
